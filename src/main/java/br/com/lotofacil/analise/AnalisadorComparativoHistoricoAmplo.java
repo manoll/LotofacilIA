@@ -19,22 +19,47 @@ public class AnalisadorComparativoHistoricoAmplo {
                 public final String classificacao;
                 public final String direcao;
                 public final String evidencia;
-
+                public final int ocorrenciasSemelhante;
+                public final int ocorrenciasNaoSemelhante;
+                public final int totalSemelhante;
+                public final int totalNaoSemelhante;
                 public final double percentualGeral;
                 public final double percentualSemelhante;
+                public final double percentualNaoSemelhante;
+                public final double diferencaPontosPercentuais;
 
+                /*
+                 * Construtor antigo mantido para compatibilidade com outras classes
+                 * que eventualmente criem esse resultado diretamente.
+                 */
                 public ResultadoComparativo(
                                 String classificacao,
                                 String direcao,
                                 String evidencia,
                                 double percentualGeral,
                                 double percentualSemelhante) {
+                        this(classificacao, direcao, evidencia,
+                                        0, 0, 0, 0,
+                                        percentualGeral, percentualSemelhante, 0.0, 0.0);
+                }
 
+                public ResultadoComparativo(
+                                String classificacao, String direcao, String evidencia,
+                                int ocorrenciasSemelhante, int ocorrenciasNaoSemelhante,
+                                int totalSemelhante, int totalNaoSemelhante,
+                                double percentualGeral, double percentualSemelhante,
+                                double percentualNaoSemelhante, double diferencaPontosPercentuais) {
                         this.classificacao = classificacao;
                         this.direcao = direcao;
                         this.evidencia = evidencia;
+                        this.ocorrenciasSemelhante = ocorrenciasSemelhante;
+                        this.ocorrenciasNaoSemelhante = ocorrenciasNaoSemelhante;
+                        this.totalSemelhante = totalSemelhante;
+                        this.totalNaoSemelhante = totalNaoSemelhante;
                         this.percentualGeral = percentualGeral;
                         this.percentualSemelhante = percentualSemelhante;
+                        this.percentualNaoSemelhante = percentualNaoSemelhante;
+                        this.diferencaPontosPercentuais = diferencaPontosPercentuais;
                 }
         }
 
@@ -78,6 +103,8 @@ public class AnalisadorComparativoHistoricoAmplo {
                 Map<Integer, DadosGrupo> gerais = criarDados();
 
                 Map<Integer, DadosGrupo> semelhantes = criarDados();
+
+                Map<Integer, DadosGrupo> naoSemelhantes = criarDados();
 
                 Map<String, Map<Integer, Map<String, ResultadoComparativo>>> resultadosCruzados = new HashMap<>();
 
@@ -137,6 +164,13 @@ public class AnalisadorComparativoHistoricoAmplo {
                                                 dezenasAnteriores,
                                                 dezenasSucessoras,
                                                 sucessor);
+
+                        } else {
+
+                                naoSemelhantes.get(mantidas).registrar(
+                                                dezenasAnteriores,
+                                                dezenasSucessoras,
+                                                sucessor);
                         }
                 }
 
@@ -144,7 +178,8 @@ public class AnalisadorComparativoHistoricoAmplo {
                                 ultimo,
                                 transicoesValidas,
                                 gerais,
-                                semelhantes);
+                                semelhantes,
+                                naoSemelhantes);
 
                 for (int grupo : GRUPOS) {
 
@@ -152,6 +187,7 @@ public class AnalisadorComparativoHistoricoAmplo {
                                         grupo,
                                         gerais.get(grupo),
                                         semelhantes.get(grupo),
+                                        naoSemelhantes.get(grupo),
                                         resultadosCruzados);
                 }
 
@@ -274,40 +310,29 @@ public class AnalisadorComparativoHistoricoAmplo {
                         Concurso ultimo,
                         int transicoesValidas,
                         Map<Integer, DadosGrupo> gerais,
-                        Map<Integer, DadosGrupo> semelhantes) {
+                        Map<Integer, DadosGrupo> semelhantes,
+                        Map<Integer, DadosGrupo> naoSemelhantes) {
 
-                System.out.println("\n======================================================");
+                System.out.println("\\n======================================================");
                 System.out.println(" COMPARAÇÃO DOS HISTÓRICOS");
                 System.out.println("======================================================");
-
                 System.out.println("Último concurso: " + ultimo.getConcurso());
-
                 System.out.println("Data: " + ultimo.getDataSorteio());
-
-                System.out.println("Transições consecutivas válidas: "
-                                + transicoesValidas);
-
-                System.out.println("\nDISTÂNCIA MÁXIMA ENTRE AS LINHAS: "
-                                + DISTANCIA_MAXIMA_LINHAS);
-
-                System.out.println("\nQUANTIDADE DE TRANSIÇÕES POR GRUPO");
-
-                System.out.println("------------------------------------------------------");
-
-                System.out.printf(
-                                "%-12s %15s %18s%n",
-                                "GRUPO",
-                                "GERAL",
-                                "SEMELHANTES");
+                System.out.println("Transições consecutivas válidas: " + transicoesValidas);
+                System.out.println("\\nDISTÂNCIA MÁXIMA ENTRE AS LINHAS: " + DISTANCIA_MAXIMA_LINHAS);
+                System.out.println("\\nQUANTIDADE DE TRANSIÇÕES POR GRUPO");
+                System.out.println("--------------------------------------------------------------------------------");
+                System.out.printf("%-10s %12s %15s %18s%n",
+                                "GRUPO", "GERAL", "SEMELHANTES", "NÃO SEMELHANTES");
 
                 for (int grupo : GRUPOS) {
-
-                        System.out.printf(
-                                        "%-12d %15d %18d%n",
-                                        grupo,
-                                        gerais.get(grupo).total,
-                                        semelhantes.get(grupo).total);
+                        System.out.printf("%-10d %12d %15d %18d%n",
+                                        grupo, gerais.get(grupo).total,
+                                        semelhantes.get(grupo).total,
+                                        naoSemelhantes.get(grupo).total);
                 }
+                System.out.println("\\nComparação principal: SEMELHANTES x NÃO SEMELHANTES.");
+                System.out.println("GERAL permanece como referência histórica.");
         }
 
         /*
@@ -317,412 +342,217 @@ public class AnalisadorComparativoHistoricoAmplo {
                         int grupo,
                         DadosGrupo geral,
                         DadosGrupo semelhante,
+                        DadosGrupo naoSemelhante,
                         Map<String, Map<Integer, Map<String, ResultadoComparativo>>> resultadosCruzados) {
 
-                System.out.println("\n\n======================================================");
+                System.out.println("\\n\\n======================================================");
                 System.out.println(" COMPARAÇÃO DO GRUPO " + grupo);
                 System.out.println("======================================================");
-
                 System.out.println("Mantidas: " + grupo);
-
                 System.out.println("Entradas: " + (15 - grupo));
-
                 System.out.println("Saídas: " + (15 - grupo));
+                System.out.println("\\nTransições no histórico geral: " + geral.total);
+                System.out.println("Transições com linhas semelhantes: " + semelhante.total);
+                System.out.println("Transições com linhas NÃO semelhantes: " + naoSemelhante.total);
 
-                System.out.println("\nTransições no histórico geral: "
-                                + geral.total);
-
-                System.out.println("Transições com linhas semelhantes: "
-                                + semelhante.total);
-
-                if (geral.total == 0 || semelhante.total == 0) {
-
-                        System.out.println(
-                                        "\nNão há amostra suficiente nos dois históricos.");
-
+                if (semelhante.total == 0 || naoSemelhante.total == 0) {
+                        System.out.println("\\nNão há amostra nos dois grupos para comparação.");
                         return;
                 }
 
-                compararMetrica(
-                                "DEZENAS MANTIDAS",
-                                geral.mantidas,
-                                semelhante.mantidas,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_DEZENAS,
-                                DIFERENCA_DEZENAS,
-                                30,
-                                5,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("DEZENAS MANTIDAS",
+                                geral.mantidas, semelhante.mantidas, naoSemelhante.mantidas,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_DEZENAS, DIFERENCA_DEZENAS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "DEZENAS QUE ENTRARAM",
-                                geral.entradas,
-                                semelhante.entradas,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_DEZENAS,
-                                DIFERENCA_DEZENAS,
-                                30,
-                                5,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("DEZENAS QUE ENTRARAM",
+                                geral.entradas, semelhante.entradas, naoSemelhante.entradas,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_DEZENAS, DIFERENCA_DEZENAS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "TODAS AS DEZENAS DOS SUCESSORES",
-                                geral.sucessoras,
-                                semelhante.sucessoras,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_DEZENAS,
-                                DIFERENCA_DEZENAS,
-                                30,
-                                5,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("TODAS AS DEZENAS DOS SUCESSORES",
+                                geral.sucessoras, semelhante.sucessoras, naoSemelhante.sucessoras,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_DEZENAS, DIFERENCA_DEZENAS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "PARES DE DEZENAS",
-                                geral.pares,
-                                semelhante.pares,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_PARES,
-                                DIFERENCA_OUTROS,
-                                20,
-                                4,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("PARES DE DEZENAS",
+                                geral.pares, semelhante.pares, naoSemelhante.pares,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_PARES, DIFERENCA_OUTROS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "COMPOSIÇÕES DE LINHAS",
-                                geral.linhas,
-                                semelhante.linhas,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_COMPOSICOES,
-                                DIFERENCA_OUTROS,
-                                15,
-                                3,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("COMPOSIÇÕES DE LINHAS",
+                                geral.linhas, semelhante.linhas, naoSemelhante.linhas,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_COMPOSICOES, DIFERENCA_OUTROS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "COMPOSIÇÕES DE COLUNAS",
-                                geral.colunas,
-                                semelhante.colunas,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_COMPOSICOES,
-                                DIFERENCA_OUTROS,
-                                15,
-                                3,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("COMPOSIÇÕES DE COLUNAS",
+                                geral.colunas, semelhante.colunas, naoSemelhante.colunas,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_COMPOSICOES, DIFERENCA_OUTROS, grupo, resultadosCruzados);
 
-                compararMetrica(
-                                "CRUZAMENTOS DE LINHAS E COLUNAS",
-                                geral.cruzamentos,
-                                semelhante.cruzamentos,
-                                geral.total,
-                                semelhante.total,
-                                DESTAQUES_COMPOSICOES,
-                                DIFERENCA_OUTROS,
-                                10,
-                                3,
-                                grupo,
-                                resultadosCruzados);
+                compararMetrica("CRUZAMENTOS DE LINHAS E COLUNAS",
+                                geral.cruzamentos, semelhante.cruzamentos, naoSemelhante.cruzamentos,
+                                geral.total, semelhante.total, naoSemelhante.total,
+                                DESTAQUES_COMPOSICOES, DIFERENCA_OUTROS, grupo, resultadosCruzados);
         }
 
         /*
-         * Compara uma métrica entre os dois históricos.
+         * Compara uma métrica entre transições semelhantes e não semelhantes.
+         * O histórico geral é exibido apenas como referência.
          */
         private static void compararMetrica(
                         String titulo,
                         Map<String, Integer> geral,
                         Map<String, Integer> semelhante,
+                        Map<String, Integer> naoSemelhante,
                         int totalGeral,
                         int totalSemelhante,
+                        int totalNaoSemelhante,
                         int limiteDestaques,
                         double limiteDivergencia,
-                        int minimoGeral,
-                        int minimoSemelhante,
                         int grupo,
                         Map<String, Map<Integer, Map<String, ResultadoComparativo>>> resultadosCruzados) {
 
-                Set<String> destaquesGerais = obterDestaques(
-                                geral,
-                                limiteDestaques);
+                Set<String> destaquesSemelhantes = obterDestaques(semelhante, limiteDestaques);
+                Set<String> destaquesNaoSemelhantes = obterDestaques(naoSemelhante, limiteDestaques);
 
-                Set<String> destaquesSemelhantes = obterDestaques(
-                                semelhante,
-                                limiteDestaques);
-
-                /*
-                 * União dos destaques dos dois históricos.
-                 */
                 Set<String> chaves = new TreeSet<>();
-
                 chaves.addAll(geral.keySet());
-
                 chaves.addAll(semelhante.keySet());
+                chaves.addAll(naoSemelhante.keySet());
 
-                /*
-                 * Ordena pelo maior percentual encontrado
-                 * em qualquer um dos dois históricos.
-                 */
                 List<String> lista = new ArrayList<>(chaves);
-
                 lista.sort((a, b) -> {
-
-                        double percentualA = maiorPercentual(
-                                        a,
-                                        geral,
-                                        semelhante,
-                                        totalGeral,
-                                        totalSemelhante);
-
-                        double percentualB = maiorPercentual(
-                                        b,
-                                        geral,
-                                        semelhante,
-                                        totalGeral,
-                                        totalSemelhante);
-
-                        int comparacao = Double.compare(
-                                        percentualB,
-                                        percentualA);
-
-                        if (comparacao != 0) {
-                                return comparacao;
-                        }
-
-                        return a.compareTo(b);
+                        double pa = maiorPercentual(a, semelhante, naoSemelhante,
+                                        totalSemelhante, totalNaoSemelhante);
+                        double pb = maiorPercentual(b, semelhante, naoSemelhante,
+                                        totalSemelhante, totalNaoSemelhante);
+                        int comparacao = Double.compare(pb, pa);
+                        return comparacao != 0 ? comparacao : a.compareTo(b);
                 });
 
-                int consistentes = 0;
-
-                int especificos = 0;
-
-                int divergentes = 0;
-
+                int favorecidos = 0;
+                int enfraquecidos = 0;
+                int equilibrados = 0;
                 int semDestaque = 0;
-
                 int baixaEvidencia = 0;
 
-                System.out.println("\n\n------------------------------------------------------");
-
+                System.out.println("\\n\\n------------------------------------------------------");
                 System.out.println(titulo);
-
                 System.out.println("------------------------------------------------------");
-
-                System.out.printf(
-                                "%-25s %8s %9s %8s %9s %16s %16s %12s%n",
-                                "PADRÃO",
-                                "GERAL",
-                                "% GERAL",
-                                "SEMELH.",
-                                "% SEMELH.",
-                                "CLASSIFICAÇÃO",
-                                "DIREÇÃO",
-                                "EVIDÊNCIA");
+                System.out.printf("%-24s %7s %8s %7s %8s %7s %8s %11s %14s %11s%n",
+                                "PADRÃO", "GERAL", "% GERAL", "SEMELH.", "% SEM.",
+                                "NÃO SEM.", "% NÃO SEM.", "DIF. (PP)", "DIREÇÃO", "EVIDÊNCIA");
 
                 for (String chave : lista) {
+                        int og = geral.getOrDefault(chave, 0);
+                        int os = semelhante.getOrDefault(chave, 0);
+                        int ons = naoSemelhante.getOrDefault(chave, 0);
 
-                        int ocorrenciasGeral = geral.getOrDefault(chave, 0);
+                        double pg = percentual(og, totalGeral);
+                        double ps = percentual(os, totalSemelhante);
+                        double pns = percentual(ons, totalNaoSemelhante);
+                        double diferenca = ps - pns;
 
-                        int ocorrenciasSemelhantes = semelhante.getOrDefault(chave, 0);
+                        boolean destaqueS = destaquesSemelhantes.contains(chave);
+                        boolean destaqueNS = destaquesNaoSemelhantes.contains(chave);
 
-                        /*
-                         * Não classifica padrões com poucas ocorrências.
-                         * Eles são contabilizados separadamente.
-                         */
-                        if (ocorrenciasGeral < minimoGeral
-                                        || ocorrenciasSemelhantes < minimoSemelhante) {
-
-                                baixaEvidencia++;
-
-                                continue;
+                        String direcao;
+                        if (Math.abs(diferenca) < limiteDivergencia) {
+                                direcao = "EQUILIBRADA";
+                                equilibrados++;
+                        } else if (diferenca > 0) {
+                                direcao = "FAVORECIDA";
+                                favorecidos++;
+                        } else {
+                                direcao = "ENFRAQUECIDA";
+                                enfraquecidos++;
                         }
 
-                        double percentualGeral = ocorrenciasGeral * 100.0 / totalGeral;
-
-                        double percentualSemelhante = ocorrenciasSemelhantes * 100.0 / totalSemelhante;
-
-                        double diferenca = Math.abs(
-                                        percentualGeral - percentualSemelhante);
-
-                        boolean destaqueGeral = destaquesGerais.contains(chave);
-
-                        boolean destaqueSemelhante = destaquesSemelhantes.contains(chave);
-
                         String classificacao;
-
-                        /*
-                         * Classificação histórica atual.
-                         * Mantemos exatamente os critérios existentes.
-                         */
-                        if (diferenca >= limiteDivergencia) {
-
-                                classificacao = "DIVERGENTE";
-
-                                divergentes++;
-
-                        } else if (destaqueGeral && destaqueSemelhante) {
-
-                                classificacao = "CONSISTENTE";
-
-                                consistentes++;
-
-                        } else if (destaqueGeral || destaqueSemelhante) {
-
-                                classificacao = "ESPECÍFICO";
-
-                                especificos++;
-
+                        if (destaqueS && destaqueNS) {
+                                classificacao = "DESTAQUE NOS DOIS";
+                        } else if (destaqueS || destaqueNS) {
+                                classificacao = "DESTAQUE ESPECÍFICO";
                         } else {
-
                                 classificacao = "SEM DESTAQUE";
-
                                 semDestaque++;
                         }
 
-                        /*
-                         * Não imprime padrões sem destaque.
-                         */
-                        if ("SEM DESTAQUE".equals(classificacao)) {
-                                continue;
+                        String evidencia = calcularForcaEvidencia(os, totalSemelhante, ons, totalNaoSemelhante);
+                        if ("FRACA".equals(evidencia)) {
+                                baixaEvidencia++;
                         }
 
-                        /*
-                         * Direção da divergência.
-                         */
-                        String direcao;
+                        ResultadoComparativo resultado = new ResultadoComparativo(
+                                        classificacao, direcao, evidencia,
+                                        os, ons, totalSemelhante, totalNaoSemelhante,
+                                        pg, ps, pns, diferenca);
 
-                        if (diferenca < limiteDivergencia) {
-
-                                direcao = "EQUILIBRADA";
-
-                        } else if (percentualSemelhante > percentualGeral) {
-
-                                direcao = "FAVORECIDA";
-
-                        } else {
-
-                                direcao = "ENFRAQUECIDA";
-                        }
-
-                        /*
-                         * Avalia o suporte da amostra considerando:
-                         * - quantidade de ocorrências;
-                         * - total de transições semelhantes;
-                         * - margem de incerteza de 95%.
-                         */
-                        String forcaEvidencia = calcularForcaEvidencia(
-                                        ocorrenciasSemelhantes,
-                                        totalSemelhante);
                         resultadosCruzados
-                .computeIfAbsent(titulo, k -> new HashMap<>())
-                .computeIfAbsent(grupo, k -> new HashMap<>())
-                .put(
-                        chave,
-                        new ResultadoComparativo(
-                                classificacao,
-                                direcao,
-                                forcaEvidencia,
-                                percentualGeral,
-                                percentualSemelhante));
+                                        .computeIfAbsent(titulo, k -> new HashMap<>())
+                                        .computeIfAbsent(grupo, k -> new HashMap<>())
+                                        .put(chave, resultado);
 
-                        /*
-                         * Impressão completa.
-                         */
-                        System.out.printf(
-                                        Locale.forLanguageTag("pt-BR"),
-                                        "%-25s %8d %8.2f%% %8d %8.2f%% %16s %16s %12s%n",
-                                        chave,
-                                        ocorrenciasGeral,
-                                        percentualGeral,
-                                        ocorrenciasSemelhantes,
-                                        percentualSemelhante,
-                                        classificacao,
-                                        direcao,
-                                        forcaEvidencia);
+                        if (!"SEM DESTAQUE".equals(classificacao) || !"EQUILIBRADA".equals(direcao)) {
+                                System.out.printf(
+                                                Locale.forLanguageTag("pt-BR"),
+                                                "%-24s %7d %7.2f%% %7d %7.2f%% %7d %7.2f%% %+9.2f %14s %11s%n",
+                                                chave, og, pg, os, ps, ons, pns, diferenca, direcao, evidencia);
+                        }
                 }
 
-                System.out.println("\nRESUMO DA COMPARAÇÃO");
-
+                System.out.println("\\nRESUMO DA COMPARAÇÃO");
                 System.out.println("----------------------------------------------");
-
-                System.out.println("Consistentes: " + consistentes);
-
-                System.out.println("Específicos: " + especificos);
-
-                System.out.println("Divergentes: " + divergentes);
-
+                System.out.println("Favorecidos nas transições semelhantes: " + favorecidos);
+                System.out.println("Enfraquecidos nas transições semelhantes: " + enfraquecidos);
+                System.out.println("Equilibrados: " + equilibrados);
                 System.out.println("Sem destaque: " + semDestaque);
-
-                System.out.println("Baixa evidência: " + baixaEvidencia);
-
-                System.out.println("Limite de divergência: "
-                                + String.format(
-                                                Locale.forLanguageTag("pt-BR"),
-                                                "%.2f",
-                                                limiteDivergencia)
+                System.out.println("Padrões exibidos com evidência fraca: " + baixaEvidencia);
+                System.out.println("Limite de diferença: "
+                                + String.format(Locale.forLanguageTag("pt-BR"), "%.2f", limiteDivergencia)
                                 + " pontos percentuais");
         }
 
+        private static double percentual(int ocorrencias, int total) {
+                return total <= 0 ? 0.0 : ocorrencias * 100.0 / total;
+        }
+
         /*
-         * Calcula o suporte estatístico da amostra.
-         *
-         * Utiliza a margem de incerteza de 95%
-         * pelo método do intervalo de Wilson.
+         * Compara os intervalos de Wilson de 95% dos dois grupos.
+         * Intervalos separados indicam evidência mais consistente de diferença.
          */
         private static String calcularForcaEvidencia(
-                        int ocorrencias,
-                        int total) {
+                        int ocorrenciasSemelhantes, int totalSemelhante,
+                        int ocorrenciasNaoSemelhantes, int totalNaoSemelhante) {
 
-                if (total <= 0 || ocorrencias < 0 || ocorrencias > total) {
+                if (totalSemelhante <= 0 || totalNaoSemelhante <= 0) {
                         return "INDEFINIDA";
                 }
-
-                /*
-                 * Poucas ocorrências representam
-                 * uma amostra com suporte fraco.
-                 */
-                if (ocorrencias < 5) {
+                if (totalSemelhante < 30 || totalNaoSemelhante < 30
+                                || ocorrenciasSemelhantes < 5 || ocorrenciasNaoSemelhantes < 5) {
                         return "FRACA";
                 }
 
+                double[] intervaloS = intervaloWilson(ocorrenciasSemelhantes, totalSemelhante);
+                double[] intervaloNS = intervaloWilson(ocorrenciasNaoSemelhantes, totalNaoSemelhante);
+
+                boolean separados = intervaloS[1] < intervaloNS[0]
+                                || intervaloNS[1] < intervaloS[0];
+
+                return separados ? "FORTE" : "MODERADA";
+        }
+
+        private static double[] intervaloWilson(int ocorrencias, int total) {
                 double z = 1.96;
-
-                double proporcao = ocorrencias / (double) total;
-
-                double zQuadrado = z * z;
-
-                double denominador = 1.0 + zQuadrado / total;
-
+                double z2 = z * z;
+                double p = ocorrencias / (double) total;
+                double denominador = 1.0 + z2 / total;
+                double centro = (p + z2 / (2.0 * total)) / denominador;
                 double margem = z * Math.sqrt(
-                                (proporcao * (1.0 - proporcao) / total)
-                                                + (zQuadrado / (4.0 * total * total)))
+                                (p * (1.0 - p) / total) + (z2 / (4.0 * total * total)))
                                 / denominador;
-
-                /*
-                 * Converte a margem para pontos percentuais.
-                 */
-                double margemPercentual = margem * 100.0;
-
-                /*
-                 * Classifica o suporte considerando
-                 * a quantidade de ocorrências e a precisão.
-                 */
-                if (ocorrencias < 15 || margemPercentual > 8.0) {
-
-                        return "MODERADA";
-
-                }
-
-                return "FORTE";
+                return new double[] { centro - margem, centro + margem };
         }
 
         /*
@@ -753,19 +583,14 @@ public class AnalisadorComparativoHistoricoAmplo {
 
         private static double maiorPercentual(
                         String chave,
-                        Map<String, Integer> geral,
                         Map<String, Integer> semelhante,
-                        int totalGeral,
-                        int totalSemelhante) {
+                        Map<String, Integer> naoSemelhante,
+                        int totalSemelhante,
+                        int totalNaoSemelhante) {
 
-                double percentualGeral = geral.getOrDefault(chave, 0) * 100.0 / totalGeral;
-
-                double percentualSemelhante = semelhante.getOrDefault(chave, 0)
-                                * 100.0 / totalSemelhante;
-
-                return Math.max(
-                                percentualGeral,
-                                percentualSemelhante);
+                double ps = percentual(semelhante.getOrDefault(chave, 0), totalSemelhante);
+                double pns = percentual(naoSemelhante.getOrDefault(chave, 0), totalNaoSemelhante);
+                return Math.max(ps, pns);
         }
 
         private static String formatarDezena(int dezena) {
